@@ -6,7 +6,8 @@ import { Icon } from '../components/ui/Icon'
 import { FixoForm } from '../components/forms'
 import { BRL, descreverPercentual, pct, plural } from '../lib/format'
 import { ymShort } from '../lib/dates'
-import { isActive, resumoMes, valorFixo } from '../lib/finance'
+import { isActive, resumoMes, terminandoEmBreve, valorFixo } from '../lib/finance'
+import { AssinaturasSecao } from './Assinaturas'
 
 export function Fixos() {
   const { ym, today, go } = useApp()
@@ -18,6 +19,7 @@ export function Fixos() {
   const porCat: Record<string, number> = {}
   for (const f of r.fixos) porCat[f.categoria] = (porCat[f.categoria] ?? 0) + valorFixo(dados, f, ym)
   const maior = Object.entries(porCat).sort((a, b) => b[1] - a[1])[0]
+  const breve = terminandoEmBreve(store.assinaturas, ym)
   const mostrarAviso = (store.avisos ?? []).includes('migracao-categorias-fixas')
 
   return (
@@ -25,7 +27,7 @@ export function Fixos() {
       {mostrarAviso && (
         <Note icon="alert" tom="warn" className="mb-4">
           Seus limites antigos de <b>Moradia</b>, <b>Assinaturas</b> e <b>Educação</b> vieram para Gastos variáveis. Cadastre esses itens
-          aqui e em Assinaturas e depois zere esses limites, para não contar duas vezes.
+          aqui (em contas fixas ou assinaturas) e depois zere esses limites, para não contar duas vezes.
           <div className="actions" style={{ marginTop: 8 }}>
             <button className="btn ghost sm" onClick={() => go('variaveis')}>
               Abrir limites
@@ -37,10 +39,23 @@ export function Fixos() {
         </Note>
       )}
       <div className="grid-k3">
-        <Kpi label={`Fixos em ${ymShort(ym)}`} value={BRL(r.tFix)} sub={plural(r.fixos.length, 'conta ativa', 'contas ativas')} />
-        <Kpi label="% da renda" value={pct(r.tFix / (r.renda || 1))} sub={`Renda prevista ${BRL(r.renda)}`} />
-        <Kpi label="Maior categoria" value={maior?.[0] ?? '—'} sub={maior ? BRL(maior[1]) : 'Nenhum gasto ativo'} />
+        <Kpi
+          label={`Total fixo em ${ymShort(ym)}`}
+          value={BRL(r.tFix + r.tAss)}
+          sub={`${pct((r.tFix + r.tAss) / (r.renda || 1))} da renda prevista`}
+        />
+        <Kpi
+          label="Contas fixas"
+          value={BRL(r.tFix)}
+          sub={maior ? `${plural(r.fixos.length, 'conta', 'contas')} · maior: ${maior[0]}` : 'Nenhuma conta ativa'}
+        />
+        <Kpi label="Assinaturas" value={BRL(r.tAss)} sub={`${plural(r.assinaturas.length, 'ativa', 'ativas')} · ${BRL(r.tAss * 12)}/ano`} />
       </div>
+      {breve.length > 0 && (
+        <Note icon="repeat" className="mb-4">
+          Terminando em breve: {breve.map((a) => `${a.nome} (${ymShort(a.fim!)})`).join(', ')}
+        </Note>
+      )}
       <Card
         title="Contas fixas"
         action={
@@ -85,6 +100,7 @@ export function Fixos() {
           {!todos.length && <Empty>Cadastre aluguel, condomínio, contas de consumo…</Empty>}
         </div>
       </Card>
+      <AssinaturasSecao />
     </>
   )
 }

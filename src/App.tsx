@@ -9,16 +9,14 @@ import { Geral } from './views/Geral'
 import { Pagamentos } from './views/Pagamentos'
 import { Fixos } from './views/Fixos'
 import { Variaveis } from './views/Variaveis'
-import { Assinaturas } from './views/Assinaturas'
 import { Objetivos } from './views/Objetivos'
 import { Dados } from './views/Dados'
 
 const NAV: { key: View; label: string; icon: string; sub: string }[] = [
   { key: 'geral', label: 'Visão geral', icon: 'grid', sub: 'Resumo do mês: renda, compromissos e quanto sobra para investir' },
   { key: 'pagamentos', label: 'Pagamentos', icon: 'receipt', sub: 'Faturas, boletos e Pix do mês num só checklist' },
-  { key: 'fixos', label: 'Gastos fixos', icon: 'home', sub: 'Contas recorrentes que entram todo mês' },
+  { key: 'fixos', label: 'Gastos fixos', icon: 'home', sub: 'Contas que entram todo mês e assinaturas' },
   { key: 'variaveis', label: 'Gastos variáveis', icon: 'cart', sub: 'Limites por categoria e acompanhamento do que já foi gasto' },
-  { key: 'assinaturas', label: 'Assinaturas', icon: 'repeat', sub: 'Serviços recorrentes e até quando cada um vai' },
   { key: 'objetivos', label: 'Objetivos', icon: 'target', sub: 'Metas, quanto já foi guardado e o aporte mensal necessário' },
 ]
 const DADOS = { key: 'dados' as View, label: 'Dados e sincronização', icon: 'cloud', sub: 'Backup, sincronização entre aparelhos e limpeza' }
@@ -26,6 +24,8 @@ const VIEWS: View[] = [...NAV.map((n) => n.key), 'dados']
 
 const viewFromHash = (): View => {
   const h = window.location.hash.slice(1) as View
+  // Assinaturas agora fica dentro de Gastos fixos (links antigos continuam funcionando).
+  if ((h as string) === 'assinaturas') return 'fixos'
   return VIEWS.includes(h) ? h : 'geral'
 }
 
@@ -121,7 +121,6 @@ function App() {
             {view === 'pagamentos' && <Pagamentos />}
             {view === 'fixos' && <Fixos />}
             {view === 'variaveis' && <Variaveis />}
-            {view === 'assinaturas' && <Assinaturas />}
             {view === 'objetivos' && <Objetivos />}
             {view === 'dados' && <Dados sync={sync} />}
           </main>
