@@ -8,7 +8,7 @@ import { BRL, plural } from '../lib/format'
 import { addM, fmtDate, ymShort } from '../lib/dates'
 import { itensPagamento, statusPagamento } from '../lib/finance'
 
-const ORDEM_TIPOS = ['Fatura', 'Boleto', 'Pix', 'Débito automático', 'Cartão']
+const ORDEM_TIPOS = ['Fatura', 'Boleto', 'Pix', 'Débito automático']
 
 export function Pagamentos() {
   const { ym, today } = useApp()

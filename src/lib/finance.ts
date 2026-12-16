@@ -220,13 +220,57 @@ export function resumoMes(d: Dados, ym: YM, _today?: ISODate): ResumoMes {
   const gastoVar = sum(lancamentos.map((l) => l.valor))
   const tFix = sum(fixos.map((f) => valorFixo(d, f, ym)))
   const tAss = sum(assinaturas.map((a) => a.valor))
-  const varPrevisto = Math.max(limiteTotal, gastoVar)
+  // Por categoria: o maior entre o limite e o que já foi gasto nela.
+  const nomesVar = new Set([...Object.keys(limites), ...lancamentos.map((l) => l.categoria)])
+  const varPrevisto = sum(
+    [...nomesVar].map((c) => Math.max(limites[c] ?? 0, sum(lancamentos.filter((l) => l.categoria === c).map((l) => l.valor)), 0)),
+  )
   const renda = rendaTotal(d, ym)
   const comprometido = tFix + tAss + varPrevisto
   return {
     ym, fixos, assinaturas, limites, limiteTotal, lancamentos, gastoVar,
     tFix, tAss, varPrevisto, renda, comprometido, investimentos: renda - comprometido,
   }
+}
+
+/* ---------- Distribuição (gráficos de pizza) ---------- */
+
+export interface Fatia {
+  nome: string
+  valor: number
+  tipo: 'categoria' | 'assinaturas' | 'investimentos'
+}
+
+/**
+ * Gastos do mês por categoria: categorias de fixos e de variáveis somadas
+ * (mesmo nome = mesma fatia), variáveis pelo maior entre limite e gasto,
+ * assinaturas numa fatia só e investimentos = o que sobra (se positivo).
+ * Ordenado do maior para o menor, com assinaturas e investimentos ao final.
+ */
+export function gastosPorCategoria(d: Dados, r: ResumoMes): Fatia[] {
+  const m = new Map<string, number>()
+  const add = (nome: string, v: number) => {
+    const k = nome.trim() || 'Sem categoria'
+    m.set(k, (m.get(k) ?? 0) + v)
+  }
+  for (const f of r.fixos) add(f.categoria, valorFixo(d, f, r.ym))
+  for (const c of categoriasDoMes(r)) add(c.nome, Math.max(c.limite, c.gasto, 0))
+  const cats: Fatia[] = [...m]
+    .filter(([, v]) => v > 0)
+    .map(([nome, valor]) => ({ nome, valor: round2(valor), tipo: 'categoria' as const }))
+    .sort((a, b) => b.valor - a.valor)
+  if (r.tAss > 0) cats.push({ nome: 'Assinaturas', valor: round2(r.tAss), tipo: 'assinaturas' })
+  if (r.investimentos > 0) cats.push({ nome: 'Investimentos', valor: round2(r.investimentos), tipo: 'investimentos' })
+  return cats
+}
+
+/** Renda do mês por fonte, só as com valor, do maior para o menor. */
+export function rendaPorFonte(d: Dados, ym: YM): { nome: string; valor: number }[] {
+  const rm = rendaDoMes(d, ym)
+  return d.fontesRenda
+    .map((f) => ({ nome: f.nome, valor: rm[f.id] ?? 0 }))
+    .filter((x) => x.valor > 0)
+    .sort((a, b) => b.valor - a.valor)
 }
 
 /* ---------- Gastos variáveis ---------- */
@@ -333,8 +377,9 @@ export interface ItemPagamento {
 
 export function itensPagamento(d: Dados, ym: YM): ItemPagamento[] {
   const pf = d.pagosFixos[ym] ?? {}
+  // Fixos pagos no cartão já estão dentro do valor da fatura: não entram no checklist.
   const fx: ItemPagamento[] = d.fixos
-    .filter((f) => isActive(f, ym))
+    .filter((f) => isActive(f, ym) && f.forma !== 'Cartão')
     .map((f) => ({
       key: `f:${f.id}`, origem: 'fixo', ref: f.id, tipo: f.forma, desc: f.nome,
       valor: valorFixo(d, f, ym), venc: dueISO(ym, f.dia), pago: !!pf[f.id],

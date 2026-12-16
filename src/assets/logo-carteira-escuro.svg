@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="128" fill="#1a1d19"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="126.5" fill="none" stroke="#30352c" stroke-width="3"/>
+  <!-- cartões saindo da carteira -->
+  <rect x="150" y="104" width="196" height="132" rx="22" fill="#338ced" transform="rotate(-12 248 170)"/>
+  <rect x="186" y="120" width="196" height="132" rx="22" fill="#d4f34a" transform="rotate(8 284 186)"/>
+  <!-- corpo da carteira -->
+  <rect x="88" y="178" width="336" height="236" rx="46" fill="#f2f3ed"/>
+  <!-- fecho -->
+  <rect x="300" y="250" width="148" height="96" rx="30" fill="#0b0c08"/>
+  <circle cx="348" cy="298" r="17" fill="#d4f34a"/>
+</svg>

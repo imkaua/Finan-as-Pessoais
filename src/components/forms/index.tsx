@@ -272,7 +272,13 @@ export function FixoForm({ fixo }: { fixo?: GastoFixo }) {
         </>
       )}
       <TextField label="Dia do vencimento" type="number" inputMode="numeric" min={1} max={31} value={f.dia} onChange={up('dia')} error={errs.dia} hint="Em meses mais curtos, vence no último dia." />
-      <SelectField label="Forma de pagamento" value={f.forma} onChange={up('forma')} options={[...FORMAS_PAGAMENTO]} />
+      <SelectField
+        label="Forma de pagamento"
+        value={f.forma}
+        onChange={up('forma')}
+        options={[...FORMAS_PAGAMENTO]}
+        hint={f.forma === 'Cartão' ? 'Já vem dentro da fatura: conta como gasto, mas não aparece em Pagamentos.' : undefined}
+      />
       <TextField label="Começa em" type="month" value={f.inicio} onChange={up('inicio')} error={errs.inicio} />
       <TextField label="Termina em (opcional)" type="month" value={f.fim} onChange={up('fim')} error={errs.fim} hint="Deixe vazio se não tem data para acabar." />
     </FormSheet>
