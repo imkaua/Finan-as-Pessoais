@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import type { ISODate, YM } from './types'
 import { todayISO } from './lib/dates'
 
-export type View = 'geral' | 'pagamentos' | 'fixos' | 'variaveis' | 'assinaturas' | 'objetivos' | 'dados'
+export type View = 'geral' | 'pagamentos' | 'fixos' | 'variaveis' | 'objetivos' | 'dados'
 
 export interface AppCtx {
   /** Mês selecionado no topo. */
