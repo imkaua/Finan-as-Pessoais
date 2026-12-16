@@ -3,17 +3,21 @@ import { Bar as RBar, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveC
 import { useStore } from '../store'
 import { useApp } from '../context'
 import { useModal } from '../components/ui/Modal'
-import { Bar, Card, Chip, Empty, Kpi, Legend, Note } from '../components/ui'
+import { Bar, Card, Chip, Empty, Kpi, Note } from '../components/ui'
+import { Donut, type FatiaDonut } from '../components/Donut'
 import { RendaForm, TotaisForm } from '../components/forms'
 import { BRL, BRLk, pct, plural } from '../lib/format'
 import { MESES, fmtDate, ymLabel, ymShort } from '../lib/dates'
+import { COR_ASSINATURAS, COR_INVESTIMENTOS, MAX_FATIAS_GASTOS, MAX_FATIAS_RENDA, agruparFatias } from '../lib/cores'
 import {
   calcObjetivo,
   categoriasDoMes,
+  gastosPorCategoria,
   itensPagamento,
   proximosMeses,
-  rendaDoMes,
+  rendaPorFonte,
   resumoMes,
+  type Fatia,
   statusPagamento,
   type TomStatus,
 } from '../lib/finance'
@@ -25,6 +29,19 @@ const SERIES = [
   { key: 'varPrevisto', label: 'Variáveis', color: 'var(--c-var)' },
 ] as const
 const COR_INVEST = 'var(--c-obj)'
+
+/** Categorias (no máximo 6 cores + "Outras"), depois assinaturas e investimentos. */
+function fatiasDeGastos(fatias: Fatia[]): FatiaDonut[] {
+  const cats = agruparFatias(
+    fatias.filter((f) => f.tipo === 'categoria'),
+    MAX_FATIAS_GASTOS,
+    (n) => `Outras ${plural(n, 'categoria', 'categorias')}`,
+  )
+  const extras = fatias
+    .filter((f) => f.tipo !== 'categoria')
+    .map((f) => ({ nome: f.nome, valor: f.valor, cor: f.tipo === 'assinaturas' ? COR_ASSINATURAS : COR_INVESTIMENTOS }))
+  return [...cats, ...extras]
+}
 
 const TOM_CAT: Record<string, TomStatus> = { ok: 'ok', atencao: 'warn', estourou: 'bad', 'sem-limite': 'bad' }
 
@@ -38,18 +55,15 @@ export function Geral() {
   const pend = itens.filter((p) => !p.pago)
   const totPend = pend.reduce((s, p) => s + p.valor, 0)
   const atrasados = pend.filter((p) => statusPagamento(p, today).atrasado).length
-  const base = Math.max(r.renda, r.comprometido) || 1
-  const segs = [
-    ...SERIES.map((s) => ({ label: s.label, color: s.color, valor: r[s.key] })),
-    { label: 'Investimentos', color: COR_INVEST, valor: Math.max(0, r.investimentos) },
-  ]
+  const fatiasRenda = agruparFatias(rendaPorFonte(dados, ym), MAX_FATIAS_RENDA, (n) => `Outras ${plural(n, 'fonte', 'fontes')}`)
+  const fatiasGastos = fatiasDeGastos(gastosPorCategoria(dados, r))
+  const totalGastos = fatiasGastos.reduce((s, f) => s + f.valor, 0)
   const cats = categoriasDoMes(r)
     .filter((c) => c.limite > 0 || c.gasto > 0)
     .sort((a, b) => (b.limite ? b.gasto / b.limite : Infinity) - (a.limite ? a.gasto / a.limite : Infinity))
     .slice(0, 5)
   const objetivos = store.objetivos.map((g) => ({ g, c: calcObjetivo(g, today) })).filter((x) => x.c.status !== 'concluido')
-  const rendaMes = rendaDoMes(store, ym)
-  const fontes = store.fontesRenda.filter((f) => (rendaMes[f.id] ?? 0) > 0)
+  const fontes = rendaPorFonte(dados, ym)
   const mesNome = MESES[Number(ym.slice(5)) - 1].toLowerCase()
 
   return (
@@ -66,7 +80,7 @@ export function Geral() {
         <Kpi
           label="Investimentos"
           icon="coin"
-          value={<span className={r.investimentos < 0 ? 'neg' : 'pos'}>{BRL(r.investimentos)}</span>}
+          value={<span className={r.investimentos < 0 ? 'neg' : 'acc'}>{BRL(r.investimentos)}</span>}
           sub={r.investimentos < 0 ? 'Compromissos acima da renda' : `${pct(r.investimentos / (r.renda || 1))} da renda`}
         />
         <Kpi
@@ -83,51 +97,31 @@ export function Geral() {
         />
       </div>
 
-      <div className="grid-c2">
-        <Card title={`Para onde vai a renda de ${mesNome}`} sub={BRL(r.renda)}>
-          <div className="stack" role="img" aria-label="Distribuição da renda">
-            {segs
-              .filter((s) => s.valor > 0)
-              .map((s) => (
-                <i key={s.label} style={{ width: `${(s.valor / base) * 100}%`, background: s.color }} title={`${s.label}: ${BRL(s.valor)}`} />
-              ))}
-          </div>
-          <Legend items={segs.map((s) => ({ label: s.label, color: s.color, value: BRL(s.valor) }))} />
-          {fontes.length > 1 && (
-            <div className="legend" style={{ marginTop: 10 }}>
-              {fontes.map((f) => (
-                <span key={f.id}>
-                  {f.nome} <b className="num">{BRL(rendaMes[f.id])}</b>
-                </span>
-              ))}
-            </div>
+      <div className="grid-c2e">
+        <Card title={`Renda de ${mesNome}`} action={<button className="btn ghost sm" onClick={() => open(<RendaForm ym={ym} />)}>Editar</button>}>
+          {fatiasRenda.length ? (
+            <Donut fatias={fatiasRenda} centro={BRL(r.renda)} rotulo="Renda do mês" aria={`Renda de ${mesNome} por fonte`} />
+          ) : (
+            <Empty>Informe a renda do mês.</Empty>
+          )}
+        </Card>
+
+        <Card title={`Gastos de ${mesNome}`} sub="por categoria">
+          {fatiasGastos.length ? (
+            <Donut
+              fatias={fatiasGastos}
+              centro={BRL(totalGastos)}
+              rotulo={r.investimentos > 0 ? 'Para onde vai a renda' : 'Total previsto'}
+              aria={`Gastos de ${mesNome} por categoria`}
+            />
+          ) : (
+            <Empty>Cadastre gastos fixos ou limites de gastos variáveis.</Empty>
           )}
           {r.investimentos < 0 && (
             <Note tom="bad" icon="alert" className="mt-3.5">
               Os compromissos passam a renda em {BRL(-r.investimentos)}. Reveja os limites dos gastos variáveis deste mês.
             </Note>
           )}
-        </Card>
-
-        <Card title="Próximos pagamentos" action={<button className="btn ghost sm" onClick={() => go('pagamentos')}>Ver todos</button>}>
-          <div className="rows">
-            {pend.slice(0, 5).map((p) => {
-              const st = statusPagamento(p, today)
-              return (
-                <div className="row r-mini" key={p.key}>
-                  <div>
-                    <div className="t">{p.desc}</div>
-                    <div className="m">
-                      {p.tipo} · {fmtDate(p.venc)}
-                    </div>
-                  </div>
-                  <Chip tom={st.tom}>{st.label}</Chip>
-                  <div className="val num">{BRL(p.valor)}</div>
-                </div>
-              )
-            })}
-            {!pend.length && <Empty>{itens.length ? 'Tudo pago neste mês.' : 'Nenhum pagamento neste mês.'}</Empty>}
-          </div>
         </Card>
       </div>
 

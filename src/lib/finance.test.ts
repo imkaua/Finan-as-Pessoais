@@ -21,6 +21,8 @@ import {
   valorFixo,
   definirTotalCategoria,
   dataDoAjuste,
+  gastosPorCategoria,
+  rendaPorFonte,
 } from './finance'
 import { dadosVazios } from './migrate'
 import type { Dados, Objetivo, Pagamento } from '../types'
@@ -167,11 +169,41 @@ describe('resumo do mês e aportes', () => {
     expect(resumoMes(d, '2026-12', TODAY).renda).toBe(13000)
   })
 
-  it('variável previsto = max(limites, gasto); comprometido não inclui aportes de objetivos', () => {
+  it('variável previsto = soma, por categoria, do maior entre limite e gasto; sem aportes de objetivos', () => {
     const r = resumoMes(base(), '2026-11', TODAY)
-    expect(r.varPrevisto).toBe(1800)
-    expect(r.comprometido).toBe(3000 + 50 + 1800)
-    expect(r.investimentos).toBe(10000 - 4850)
+    // Mercado: gasto 1800 > limite 1000; Lazer: limite 500, nada gasto
+    expect(r.varPrevisto).toBe(2300)
+    expect(r.comprometido).toBe(3000 + 50 + 2300)
+    expect(r.investimentos).toBe(10000 - 5350)
+  })
+
+  it('gastos por categoria juntam fixos e variáveis, com assinaturas e investimentos à parte', () => {
+    const d = base()
+    d.fixos.push({ id: 'f2', nome: 'Feira', categoria: 'Mercado', valor: 200, dia: 5, forma: 'Pix', inicio: '2026-01', fim: null })
+    const r = resumoMes(d, '2026-11', TODAY)
+    const f = gastosPorCategoria(d, r)
+    expect(f.map((x) => [x.nome, x.valor])).toEqual([
+      ['Moradia', 3000],
+      ['Mercado', 2000],
+      ['Lazer', 500],
+      ['Assinaturas', 50],
+      ['Investimentos', 4450],
+    ])
+    expect(f.reduce((s, x) => s + x.valor, 0)).toBe(r.renda)
+  })
+
+  it('renda por fonte usa o valor do mês', () => {
+    expect(rendaPorFonte(base(), '2026-12')).toEqual([
+      { nome: 'A', valor: 8000 },
+      { nome: 'B', valor: 5000 },
+    ])
+  })
+
+  it('fixos pagos no cartão não entram no checklist de pagamentos (já estão na fatura)', () => {
+    const d = base()
+    d.fixos.push({ id: 'c', nome: 'Seguro', categoria: 'Seguros', valor: 100, dia: 8, forma: 'Cartão', inicio: '2026-01', fim: null })
+    expect(itensPagamento(d, '2026-11').map((p) => p.desc)).toEqual(['Aluguel'])
+    expect(resumoMes(d, '2026-11', TODAY).tFix).toBe(3100)
   })
 
   it('aportes mínimos dos objetivos seguem calculados à parte (só referência)', () => {

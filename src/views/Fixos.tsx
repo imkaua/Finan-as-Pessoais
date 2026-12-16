@@ -60,7 +60,7 @@ export function Fixos() {
                     {f.nome} {!on && <Chip>Fora deste mês</Chip>}
                   </div>
                   <div className="m">
-                    {f.categoria} · dia {f.dia} · {f.forma}
+                    {f.categoria} · dia {f.dia} · {f.forma === 'Cartão' ? 'no cartão (fatura)' : f.forma}
                     {f.percentual != null && ` · ${descreverPercentual(f.percentual, f.baseFontes, store.fontesRenda)}`}
                   </div>
                 </div>
